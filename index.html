@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bloco Público</title>
+<style>
+  :root {
+    --bg: #F4F1EA;
+    --ink: #2C2C2A;
+    --ink-soft: #5F5E5A;
+    --line: #D3D1C7;
+    --accent: #D85A30;
+    --accent-soft: #FAECE7;
+    --card: #FFFFFF;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: 'Courier New', ui-monospace, monospace;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+  }
+
+  .screen { width: 100%; max-width: 480px; }
+
+  .brand { text-align: center; margin-bottom: 24px; }
+  .brand .mark {
+    font-size: 12px;
+    letter-spacing: 0.15em;
+    color: var(--ink-soft);
+    text-transform: uppercase;
+  }
+  .brand h1 {
+    font-size: 26px;
+    margin: 6px 0 0;
+    font-weight: 700;
+    border-bottom: 3px solid var(--accent);
+    display: inline-block;
+    padding-bottom: 4px;
+  }
+
+  .card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 2px;
+    padding: 26px 22px;
+    box-shadow: 4px 4px 0 var(--line);
+  }
+
+  label {
+    display: block;
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--ink-soft);
+    margin-bottom: 6px;
+  }
+
+  input[type="text"] {
+    width: 100%;
+    font-family: inherit;
+    font-size: 16px;
+    padding: 10px 12px;
+    border: 2px solid var(--ink);
+    background: var(--card);
+    color: var(--ink);
+    margin-bottom: 16px;
+  }
+  input[type="text"]:focus { outline: none; border-color: var(--accent); }
+
+  button {
+    width: 100%;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    padding: 12px;
+    border: 2px solid var(--ink);
+    background: var(--ink);
+    color: var(--bg);
+    cursor: pointer;
+  }
+  button:hover { background: var(--accent); border-color: var(--accent); }
+  button:active { transform: translateY(1px); }
+  button.secondary { background: transparent; color: var(--ink); margin-top: 10px; }
+  button.secondary:hover { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+
+  .hint { font-size: 12px; color: var(--ink-soft); margin-top: 14px; text-align: center; line-height: 1.6; }
+  .error { color: var(--accent); font-size: 13px; margin-top: 10px; min-height: 16px; }
+
+  /* ---- Notebook screen ---- */
+  .notebook-wrap { display: none; max-width: 720px; margin: 0 auto; width: 100%; }
+  .topbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 12px;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .room-tag {
+    font-size: 12px;
+    background: var(--ink);
+    color: var(--bg);
+    padding: 6px 12px;
+    letter-spacing: 0.05em;
+  }
+  .room-tag b { color: var(--accent-soft); }
+  .leave-btn { width: auto; padding: 6px 14px; font-size: 11px; }
+
+  .banner {
+    background: var(--accent-soft);
+    border: 1px solid var(--accent);
+    padding: 12px;
+    font-size: 12px;
+    line-height: 1.6;
+    margin-bottom: 14px;
+    display: none;
+  }
+  .banner.show { display: block; }
+  .banner b { color: var(--accent); }
+  .copy-link-btn {
+    margin-top: 8px;
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+    font-size: 12px;
+    padding: 9px;
+  }
+  .copy-link-btn:hover { background: var(--ink); border-color: var(--ink); }
+  .copy-link-btn.copied { background: #639922; border-color: #639922; }
+
+  .people { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+  .person-chip {
+    font-size: 12px;
+    padding: 4px 10px;
+    border: 1px solid var(--ink);
+    background: var(--card);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+
+  .paper {
+    background: var(--card);
+    border: 1px solid var(--line);
+    box-shadow: 4px 4px 0 var(--line);
+    padding: 18px;
+    display: flex;
+    flex-direction: column;
+  }
+
+  #log {
+    flex: 1;
+    min-height: 240px;
+    max-height: 48vh;
+    overflow-y: auto;
+    margin-bottom: 14px;
+    padding-right: 4px;
+  }
+  .entry { margin-bottom: 10px; line-height: 1.5; word-wrap: break-word; }
+  .entry .author { font-weight: 700; margin-right: 6px; }
+  .entry .time { font-size: 11px; color: var(--ink-soft); margin-left: 6px; }
+  .entry .text { white-space: pre-wrap; }
+  .empty-log { color: var(--ink-soft); font-size: 13px; font-style: italic; }
+
+  .composer { display: flex; gap: 8px; border-top: 2px solid var(--ink); padding-top: 14px; }
+  .composer input { flex: 1; font-family: inherit; font-size: 15px; padding: 10px; border: 2px solid var(--ink); }
+  .composer input:focus { outline: none; border-color: var(--accent); }
+  .composer button { width: auto; padding: 10px 16px; }
+
+  @media (max-width: 480px) {
+    .card, .paper { padding: 16px 14px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="screen" id="join-screen">
+  <div class="brand">
+    <div class="mark">bloco por link</div>
+    <h1>Bloco Público</h1>
+  </div>
+  <div class="card">
+    <label for="nick">Seu nome</label>
+    <input type="text" id="nick" maxlength="16" placeholder="ex: Ana" autocomplete="off">
+
+    <label for="room">Nome da sala (opcional)</label>
+    <input type="text" id="room" maxlength="20" placeholder="ex: viagem" autocomplete="off">
+
+    <button id="start-btn">Começar bloco novo</button>
+    <div class="error" id="join-error"></div>
+  </div>
+  <div class="hint">
+    Não tem código pra digitar — você cria o bloco e manda o <b>link</b> pra outra pessoa.<br>
+    Quando ela escrever algo, vai te mandar um link atualizado de volta.
+  </div>
+</div>
+
+<div class="notebook-wrap" id="notebook-screen">
+  <div class="topbar">
+    <div class="room-tag">SALA <b id="room-label"></b></div>
+    <button class="leave-btn" id="leave-btn">Sair</button>
+  </div>
+
+  <div class="banner" id="link-banner">
+    Mande este link atualizado pra outra pessoa ver o que você escreveu:
+    <button class="copy-link-btn" id="copy-link-btn">Copiar link atualizado</button>
+  </div>
+
+  <div class="people" id="people-list"></div>
+
+  <div class="paper">
+    <div id="log"></div>
+    <div class="composer">
+      <input type="text" id="msg-input" maxlength="280" placeholder="Escreva algo..." autocomplete="off">
+      <button id="send-btn">Enviar</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  var state = { room: "", nick: "", color: "", entries: [], users: {} };
+  var COLORS = ["#D85A30", "#1D9E75", "#378ADD", "#D4537E", "#BA7517", "#534AB7"];
+
+  function el(id) { return document.getElementById(id); }
+  function escapeHtml(s) {
+    var d = document.createElement("div");
+    d.textContent = s;
+    return d.innerHTML;
+  }
+  function pickColor(nick) {
+    var sum = 0;
+    for (var i = 0; i < nick.length; i++) sum += nick.charCodeAt(i);
+    return COLORS[sum % COLORS.length];
+  }
+  function formatTime(ts) {
+    var d = new Date(ts);
+    return d.getHours().toString().padStart(2, "0") + ":" + d.getMinutes().toString().padStart(2, "0");
+  }
+
+  function encodeState(s) {
+    var json = JSON.stringify({ room: s.room, entries: s.entries, users: s.users });
+    return btoa(encodeURIComponent(json).replace(/%([0-9A-F]{2})/g, function (_, p1) {
+      return String.fromCharCode(parseInt(p1, 16));
+    }));
+  }
+
+  function decodeState(encoded) {
+    try {
+      var binary = atob(encoded);
+      var percentEncoded = binary.split("").map(function (c) {
+        var code = c.charCodeAt(0).toString(16).padStart(2, "0");
+        return "%" + code;
+      }).join("");
+      var json = decodeURIComponent(percentEncoded);
+      return JSON.parse(json);
+    } catch (e) { return null; }
+  }
+
+  function buildLink() {
+    var encoded = encodeState(state);
+    var base = window.location.href.split("#")[0];
+    return base + "#d=" + encoded;
+  }
+
+  function renderPeople() {
+    var wrap = el("people-list");
+    wrap.innerHTML = "";
+    Object.keys(state.users).forEach(function (name) {
+      var u = state.users[name];
+      var chip = document.createElement("div");
+      chip.className = "person-chip";
+      chip.innerHTML = '<span class="dot" style="background:' + u.color + '"></span>' + escapeHtml(name);
+      wrap.appendChild(chip);
+    });
+  }
+
+  function renderLog() {
+    var log = el("log");
+    if (!state.entries || state.entries.length === 0) {
+      log.innerHTML = '<div class="empty-log">Nada escrito ainda. Seja o primeiro.</div>';
+      return;
+    }
+    log.innerHTML = state.entries.map(function (e) {
+      return '<div class="entry">' +
+        '<span class="author" style="color:' + e.color + '">' + escapeHtml(e.nick) + ':</span>' +
+        '<span class="text">' + escapeHtml(e.text) + '</span>' +
+        '<span class="time">' + formatTime(e.ts) + '</span>' +
+        '</div>';
+    }).join("");
+    log.scrollTop = log.scrollHeight;
+  }
+
+  function showLinkBanner() {
+    el("link-banner").classList.add("show");
+    var btn = el("copy-link-btn");
+    btn.textContent = "Copiar link atualizado";
+    btn.classList.remove("copied");
+  }
+
+  function enterNotebook() {
+    el("join-screen").style.display = "none";
+    el("notebook-screen").style.display = "block";
+    el("room-label").textContent = state.room || "sem nome";
+    renderPeople();
+    renderLog();
+  }
+
+  function startFresh(room, nick) {
+    state.room = room || "sem nome";
+    state.nick = nick;
+    state.color = pickColor(nick);
+    state.entries = [];
+    state.users = {};
+    state.users[nick] = { color: state.color };
+    enterNotebook();
+    showLinkBanner();
+    history.replaceState(null, "", buildLink());
+  }
+
+  function joinFromLink(data, nick) {
+    state.room = data.room || "sem nome";
+    state.entries = data.entries || [];
+    state.users = data.users || {};
+    state.nick = nick;
+    state.color = state.users[nick] ? state.users[nick].color : pickColor(nick);
+    state.users[nick] = { color: state.color };
+    enterNotebook();
+    history.replaceState(null, "", buildLink());
+  }
+
+  function sendMessage(text) {
+    text = text.trim();
+    if (!text) return;
+    state.entries.push({ nick: state.nick, color: state.color, text: text, ts: Date.now() });
+    state.users[state.nick] = { color: state.color };
+    renderLog();
+    renderPeople();
+    history.replaceState(null, "", buildLink());
+    showLinkBanner();
+  }
+
+  function copyLink() {
+    var link = buildLink();
+    var btn = el("copy-link-btn");
+    function done() {
+      btn.textContent = "Link copiado ✓";
+      btn.classList.add("copied");
+      setTimeout(function () {
+        btn.textContent = "Copiar link atualizado";
+        btn.classList.remove("copied");
+      }, 2000);
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(link).then(done).catch(function () { fallbackCopy(link, done); });
+    } else {
+      fallbackCopy(link, done);
+    }
+  }
+
+  function fallbackCopy(text, done) {
+    var ta = document.createElement("textarea");
+    ta.value = text;
+    ta.style.position = "fixed";
+    ta.style.opacity = "0";
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand("copy"); } catch (e) {}
+    document.body.removeChild(ta);
+    done();
+  }
+
+  function leaveRoom() {
+    history.replaceState(null, "", window.location.href.split("#")[0]);
+    el("notebook-screen").style.display = "none";
+    el("join-screen").style.display = "block";
+  }
+
+  el("start-btn").addEventListener("click", function () {
+    var nick = el("nick").value.trim();
+    var room = el("room").value.trim();
+    if (!nick) { el("join-error").textContent = "Digite seu nome primeiro."; return; }
+    el("join-error").textContent = "";
+    startFresh(room, nick);
+  });
+
+  el("leave-btn").addEventListener("click", leaveRoom);
+  el("copy-link-btn").addEventListener("click", copyLink);
+
+  el("send-btn").addEventListener("click", function () {
+    var input = el("msg-input");
+    sendMessage(input.value);
+    input.value = "";
+    input.focus();
+  });
+
+  el("msg-input").addEventListener("keydown", function (e) {
+    if (e.key === "Enter") el("send-btn").click();
+  });
+
+  // On load: check if the URL already carries a notebook's state.
+  (function init() {
+    var hash = window.location.hash;
+    if (hash && hash.indexOf("#d=") === 0) {
+      var data = decodeState(hash.slice(3));
+      if (data) {
+        el("join-screen").querySelector(".card").innerHTML =
+          '<label for="nick2">Seu nome</label>' +
+          '<input type="text" id="nick2" maxlength="16" placeholder="ex: Ana" autocomplete="off">' +
+          '<button id="join-link-btn">Entrar no bloco "' + escapeHtml(data.room || "sem nome") + '"</button>' +
+          '<div class="error" id="join-error2"></div>';
+        el("start-btn") && null;
+        document.getElementById("join-link-btn").addEventListener("click", function () {
+          var nick = document.getElementById("nick2").value.trim();
+          if (!nick) { document.getElementById("join-error2").textContent = "Digite seu nome primeiro."; return; }
+          joinFromLink(data, nick);
+        });
+        return;
+      }
+    }
+  })();
+})();
+</script>
+</body>
+</html>
