@@ -89,6 +89,7 @@
   }
   button:hover { background: var(--accent); border-color: var(--accent); }
   button:active { transform: translateY(1px); }
+  button:disabled { opacity: 0.5; cursor: not-allowed; }
   button.secondary { background: transparent; color: var(--ink); margin-top: 10px; }
   button.secondary:hover { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
 
@@ -115,28 +116,6 @@
   .room-tag b { color: var(--accent-soft); }
   .leave-btn { width: auto; padding: 6px 14px; font-size: 11px; }
 
-  .banner {
-    background: var(--accent-soft);
-    border: 1px solid var(--accent);
-    padding: 12px;
-    font-size: 12px;
-    line-height: 1.6;
-    margin-bottom: 14px;
-    display: none;
-  }
-  .banner.show { display: block; }
-  .banner b { color: var(--accent); }
-  .copy-link-btn {
-    margin-top: 8px;
-    background: var(--accent);
-    border-color: var(--accent);
-    color: #fff;
-    font-size: 12px;
-    padding: 9px;
-  }
-  .copy-link-btn:hover { background: var(--ink); border-color: var(--ink); }
-  .copy-link-btn.copied { background: #639922; border-color: #639922; }
-
   .people { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
   .person-chip {
     font-size: 12px;
@@ -148,6 +127,7 @@
     gap: 6px;
   }
   .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+  .dot.away { opacity: 0.3; }
 
   .paper {
     background: var(--card);
@@ -160,8 +140,8 @@
 
   #log {
     flex: 1;
-    min-height: 240px;
-    max-height: 48vh;
+    min-height: 280px;
+    max-height: 50vh;
     overflow-y: auto;
     margin-bottom: 14px;
     padding-right: 4px;
@@ -177,6 +157,10 @@
   .composer input:focus { outline: none; border-color: var(--accent); }
   .composer button { width: auto; padding: 10px 16px; }
 
+  .status { font-size: 11px; color: var(--ink-soft); text-align: right; margin-top: 8px; }
+  .status.ok::before { content: "● "; color: #639922; }
+  .status.bad::before { content: "● "; color: var(--accent); }
+
   @media (max-width: 480px) {
     .card, .paper { padding: 16px 14px; }
   }
@@ -186,22 +170,22 @@
 
 <div class="screen" id="join-screen">
   <div class="brand">
-    <div class="mark">bloco por link</div>
+    <div class="mark">multiplayer em tempo real</div>
     <h1>Bloco Público</h1>
   </div>
   <div class="card">
     <label for="nick">Seu nome</label>
     <input type="text" id="nick" maxlength="16" placeholder="ex: Ana" autocomplete="off">
 
-    <label for="room">Nome da sala (opcional)</label>
-    <input type="text" id="room" maxlength="20" placeholder="ex: viagem" autocomplete="off">
+    <label for="room">Código da sala</label>
+    <input type="text" id="room" maxlength="20" placeholder="ex: GATO123" autocomplete="off" style="text-transform:uppercase">
 
-    <button id="start-btn">Começar bloco novo</button>
+    <button id="join-btn">Entrar na sala</button>
+    <button class="secondary" id="create-btn">Criar sala nova</button>
     <div class="error" id="join-error"></div>
   </div>
   <div class="hint">
-    Não tem código pra digitar — você cria o bloco e manda o <b>link</b> pra outra pessoa.<br>
-    Quando ela escrever algo, vai te mandar um link atualizado de volta.
+    Tudo que vocês escreverem aparece em tempo real pra todo mundo na sala.
   </div>
 </div>
 
@@ -210,14 +194,7 @@
     <div class="room-tag">SALA <b id="room-label"></b></div>
     <button class="leave-btn" id="leave-btn">Sair</button>
   </div>
-
-  <div class="banner" id="link-banner">
-    Mande este link atualizado pra outra pessoa ver o que você escreveu:
-    <button class="copy-link-btn" id="copy-link-btn">Copiar link atualizado</button>
-  </div>
-
   <div class="people" id="people-list"></div>
-
   <div class="paper">
     <div id="log"></div>
     <div class="composer">
@@ -225,11 +202,30 @@
       <button id="send-btn">Enviar</button>
     </div>
   </div>
+  <div class="status" id="sync-status">conectando...</div>
 </div>
+
+<!-- Firebase SDKs (compat build, no bundler needed) -->
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 
 <script>
 (function () {
-  var state = { room: "", nick: "", color: "", entries: [], users: {} };
+  // --- Sua configuração do Firebase ---
+  var firebaseConfig = {
+    apiKey: "AIzaSyCgsMGx6wWK0tKHCF6sueVDsV3T_dsqQZM",
+    authDomain: "multiplayer-test-ff8b2.firebaseapp.com",
+    databaseURL: "https://multiplayer-test-ff8b2-default-rtdb.firebaseio.com",
+    projectId: "multiplayer-test-ff8b2",
+    storageBucket: "multiplayer-test-ff8b2.firebasestorage.app",
+    messagingSenderId: "629865783857",
+    appId: "1:629865783857:web:923d6e1132c0c43b0feb10"
+  };
+
+  firebase.initializeApp(firebaseConfig);
+  var db = firebase.database();
+
+  var state = { room: null, nick: null, color: null, roomRef: null };
   var COLORS = ["#D85A30", "#1D9E75", "#378ADD", "#D4537E", "#BA7517", "#534AB7"];
 
   function el(id) { return document.getElementById(id); }
@@ -247,155 +243,154 @@
     var d = new Date(ts);
     return d.getHours().toString().padStart(2, "0") + ":" + d.getMinutes().toString().padStart(2, "0");
   }
-
-  function encodeState(s) {
-    var json = JSON.stringify({ room: s.room, entries: s.entries, users: s.users });
-    return btoa(encodeURIComponent(json).replace(/%([0-9A-F]{2})/g, function (_, p1) {
-      return String.fromCharCode(parseInt(p1, 16));
-    }));
+  function sanitizeRoomCode(code) {
+    return code.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, "");
   }
 
-  function decodeState(encoded) {
-    try {
-      var binary = atob(encoded);
-      var percentEncoded = binary.split("").map(function (c) {
-        var code = c.charCodeAt(0).toString(16).padStart(2, "0");
-        return "%" + code;
-      }).join("");
-      var json = decodeURIComponent(percentEncoded);
-      return JSON.parse(json);
-    } catch (e) { return null; }
+  function setSyncStatus(ok) {
+    var s = el("sync-status");
+    if (ok) { s.textContent = "sincronizado"; s.className = "status ok"; }
+    else { s.textContent = "conectando..."; s.className = "status bad"; }
   }
 
-  function buildLink() {
-    var encoded = encodeState(state);
-    var base = window.location.href.split("#")[0];
-    return base + "#d=" + encoded;
-  }
-
-  function renderPeople() {
+  function renderPeople(users) {
     var wrap = el("people-list");
     wrap.innerHTML = "";
-    Object.keys(state.users).forEach(function (name) {
-      var u = state.users[name];
+    if (!users) return;
+    var now = Date.now();
+    Object.keys(users).forEach(function (name) {
+      var u = users[name];
+      var active = (now - u.lastSeen) < 12000;
       var chip = document.createElement("div");
       chip.className = "person-chip";
-      chip.innerHTML = '<span class="dot" style="background:' + u.color + '"></span>' + escapeHtml(name);
+      chip.innerHTML = '<span class="dot' + (active ? '' : ' away') + '" style="background:' + u.color + '"></span>' + escapeHtml(name);
       wrap.appendChild(chip);
     });
   }
 
-  function renderLog() {
+  function renderLog(entriesObj) {
     var log = el("log");
-    if (!state.entries || state.entries.length === 0) {
+    var wasAtBottom = (log.scrollTop + log.clientHeight) >= (log.scrollHeight - 30);
+    if (!entriesObj) {
       log.innerHTML = '<div class="empty-log">Nada escrito ainda. Seja o primeiro.</div>';
       return;
     }
-    log.innerHTML = state.entries.map(function (e) {
+    var entries = Object.keys(entriesObj).map(function (key) { return entriesObj[key]; });
+    entries.sort(function (a, b) { return a.ts - b.ts; });
+    if (entries.length === 0) {
+      log.innerHTML = '<div class="empty-log">Nada escrito ainda. Seja o primeiro.</div>';
+      return;
+    }
+    log.innerHTML = entries.map(function (e) {
       return '<div class="entry">' +
         '<span class="author" style="color:' + e.color + '">' + escapeHtml(e.nick) + ':</span>' +
         '<span class="text">' + escapeHtml(e.text) + '</span>' +
         '<span class="time">' + formatTime(e.ts) + '</span>' +
         '</div>';
     }).join("");
-    log.scrollTop = log.scrollHeight;
+    if (wasAtBottom) log.scrollTop = log.scrollHeight;
   }
 
-  function showLinkBanner() {
-    el("link-banner").classList.add("show");
-    var btn = el("copy-link-btn");
-    btn.textContent = "Copiar link atualizado";
-    btn.classList.remove("copied");
-  }
+  function enterRoom(code, nick) {
+    state.room = sanitizeRoomCode(code);
+    state.nick = nick.trim();
+    state.color = pickColor(state.nick);
+    state.roomRef = db.ref("rooms/" + state.room);
 
-  function enterNotebook() {
     el("join-screen").style.display = "none";
     el("notebook-screen").style.display = "block";
-    el("room-label").textContent = state.room || "sem nome";
-    renderPeople();
-    renderLog();
-  }
+    el("room-label").textContent = state.room;
 
-  function startFresh(room, nick) {
-    state.room = room || "sem nome";
-    state.nick = nick;
-    state.color = pickColor(nick);
-    state.entries = [];
-    state.users = {};
-    state.users[nick] = { color: state.color };
-    enterNotebook();
-    showLinkBanner();
-    history.replaceState(null, "", buildLink());
-  }
+    // presence
+    var userRef = state.roomRef.child("users/" + encodeURIComponent(state.nick));
+    userRef.set({ color: state.color, lastSeen: firebase.database.ServerValue.TIMESTAMP });
+    userRef.onDisconnect().remove();
+    setInterval(function () {
+      userRef.update({ lastSeen: firebase.database.ServerValue.TIMESTAMP });
+    }, 6000);
 
-  function joinFromLink(data, nick) {
-    state.room = data.room || "sem nome";
-    state.entries = data.entries || [];
-    state.users = data.users || {};
-    state.nick = nick;
-    state.color = state.users[nick] ? state.users[nick].color : pickColor(nick);
-    state.users[nick] = { color: state.color };
-    enterNotebook();
-    history.replaceState(null, "", buildLink());
+    state.roomRef.child("users").on("value", function (snap) {
+      renderPeople(snap.val());
+    });
+
+    state.roomRef.child("entries").on("value", function (snap) {
+      renderLog(snap.val());
+      setSyncStatus(true);
+    }, function (err) {
+      console.error(err);
+      setSyncStatus(false);
+    });
+
+    db.ref(".info/connected").on("value", function (snap) {
+      setSyncStatus(snap.val() === true);
+    });
   }
 
   function sendMessage(text) {
     text = text.trim();
-    if (!text) return;
-    state.entries.push({ nick: state.nick, color: state.color, text: text, ts: Date.now() });
-    state.users[state.nick] = { color: state.color };
-    renderLog();
-    renderPeople();
-    history.replaceState(null, "", buildLink());
-    showLinkBanner();
-  }
-
-  function copyLink() {
-    var link = buildLink();
-    var btn = el("copy-link-btn");
-    function done() {
-      btn.textContent = "Link copiado ✓";
-      btn.classList.add("copied");
-      setTimeout(function () {
-        btn.textContent = "Copiar link atualizado";
-        btn.classList.remove("copied");
-      }, 2000);
-    }
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(link).then(done).catch(function () { fallbackCopy(link, done); });
-    } else {
-      fallbackCopy(link, done);
-    }
-  }
-
-  function fallbackCopy(text, done) {
-    var ta = document.createElement("textarea");
-    ta.value = text;
-    ta.style.position = "fixed";
-    ta.style.opacity = "0";
-    document.body.appendChild(ta);
-    ta.select();
-    try { document.execCommand("copy"); } catch (e) {}
-    document.body.removeChild(ta);
-    done();
+    if (!text || !state.roomRef) return;
+    var entriesRef = state.roomRef.child("entries");
+    var newRef = entriesRef.push();
+    newRef.set({
+      nick: state.nick,
+      color: state.color,
+      text: text,
+      ts: Date.now()
+    });
+    // trim history: keep last 200 entries
+    entriesRef.limitToLast(220).once("value", function (snap) {
+      var all = snap.val();
+      if (!all) return;
+      var keys = Object.keys(all);
+      if (keys.length > 200) {
+        keys.sort(function (a, b) { return all[a].ts - all[b].ts; });
+        var toRemove = keys.slice(0, keys.length - 200);
+        toRemove.forEach(function (k) { entriesRef.child(k).remove(); });
+      }
+    });
   }
 
   function leaveRoom() {
-    history.replaceState(null, "", window.location.href.split("#")[0]);
+    if (state.roomRef) {
+      state.roomRef.child("users").off();
+      state.roomRef.child("entries").off();
+      if (state.nick) {
+        state.roomRef.child("users/" + encodeURIComponent(state.nick)).remove();
+      }
+    }
+    db.ref(".info/connected").off();
+    state.roomRef = null;
     el("notebook-screen").style.display = "none";
     el("join-screen").style.display = "block";
+    el("room").value = state.room || "";
   }
 
-  el("start-btn").addEventListener("click", function () {
+  function randomCode() {
+    var chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    var out = "";
+    for (var i = 0; i < 6; i++) out += chars[Math.floor(Math.random() * chars.length)];
+    return out;
+  }
+
+  el("create-btn").addEventListener("click", function () {
     var nick = el("nick").value.trim();
-    var room = el("room").value.trim();
     if (!nick) { el("join-error").textContent = "Digite seu nome primeiro."; return; }
+    var code = randomCode();
+    el("room").value = code;
+    el("join-error").textContent = "Sala criada: " + code + ". Compartilhe esse código.";
+    enterRoom(code, nick);
+  });
+
+  el("join-btn").addEventListener("click", function () {
+    var nick = el("nick").value.trim();
+    var code = el("room").value.trim();
+    if (!nick) { el("join-error").textContent = "Digite seu nome."; return; }
+    if (!code) { el("join-error").textContent = "Digite o código da sala."; return; }
     el("join-error").textContent = "";
-    startFresh(room, nick);
+    enterRoom(code, nick);
   });
 
   el("leave-btn").addEventListener("click", leaveRoom);
-  el("copy-link-btn").addEventListener("click", copyLink);
 
   el("send-btn").addEventListener("click", function () {
     var input = el("msg-input");
@@ -408,27 +403,9 @@
     if (e.key === "Enter") el("send-btn").click();
   });
 
-  // On load: check if the URL already carries a notebook's state.
-  (function init() {
-    var hash = window.location.hash;
-    if (hash && hash.indexOf("#d=") === 0) {
-      var data = decodeState(hash.slice(3));
-      if (data) {
-        el("join-screen").querySelector(".card").innerHTML =
-          '<label for="nick2">Seu nome</label>' +
-          '<input type="text" id="nick2" maxlength="16" placeholder="ex: Ana" autocomplete="off">' +
-          '<button id="join-link-btn">Entrar no bloco "' + escapeHtml(data.room || "sem nome") + '"</button>' +
-          '<div class="error" id="join-error2"></div>';
-        el("start-btn") && null;
-        document.getElementById("join-link-btn").addEventListener("click", function () {
-          var nick = document.getElementById("nick2").value.trim();
-          if (!nick) { document.getElementById("join-error2").textContent = "Digite seu nome primeiro."; return; }
-          joinFromLink(data, nick);
-        });
-        return;
-      }
-    }
-  })();
+  el("room").addEventListener("input", function () {
+    this.value = this.value.toUpperCase();
+  });
 })();
 </script>
 </body>
